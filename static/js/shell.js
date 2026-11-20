@@ -55,10 +55,11 @@ export function setView(view) {
   syncPageTitle();
 }
 
-/** Phones show the page's name in the header: the highlighted nav button's. */
+/** Phones show the page's name in the header: the highlighted nav button's (not its badge). */
 export function syncPageTitle() {
   const active = document.querySelector(".app-nav .nav-btn.active");
-  document.getElementById("page-title").textContent = active ? active.textContent : "";
+  const label = active && (active.querySelector(".nav-label") ?? active);
+  document.getElementById("page-title").textContent = label ? label.textContent : "";
 }
 
 /** Open or close the side menu (phones only; wider screens show the nav as a row). */

@@ -3,16 +3,19 @@
 
 import { catalog } from "./catalog.js";
 import { checkedChipIds, el, renderChips, showDialogError, showToast } from "./dom.js";
+import { importedDraft, recipeBody } from "./draft.js";
+import { imports } from "./imports.js";
 import { initItemSearch } from "./item-search.js";
 import { draftPicks, pickKey, renderComponentRow } from "./items.js";
 import { pickSession } from "./pick-session.js";
 import { lastUnit, quantityControls, showsQuantities } from "./quantities.js";
 import { categoryChipOptions, defaultCategoryIds, recipeEmoji } from "./recipe-categories.js";
 
-// The new recipe being written in the build dialog: {picks}, or null. picks
-// is Map<pickKey, {type, id, name, quantity, unit}> in pick order (a new
-// ingredient has id null and is created when the Draft is saved); its other
-// fields live in the dialog's form until it's saved or cancelled.
+// The new recipe being written in the build dialog: {picks, importId}, or
+// null. picks is Map<pickKey, {type, id, name, quantity, unit}> in pick order
+// (a new ingredient has id null and is created when the Draft is saved);
+// importId is the import it was opened from, if any. Its other fields live in
+// the dialog's form until it's saved or cancelled.
 let draft = null;
 
 /**
@@ -20,10 +23,32 @@ let draft = null;
  * station's category) or else the first category.
  */
 function startDraft(picks = [], categoryId = null) {
-  draft = { picks: draftPicks(picks, new Map(), lastUnit) };
-  document.getElementById("build-form").reset();
-  document.getElementById("build-add-suggestions").hidden = true;
+  draft = { picks: draftPicks(picks, new Map(), lastUnit), importId: null };
+  resetForm("New recipe ✨");
   renderChips("build-categories", categoryChipOptions(), defaultCategoryIds(categoryId));
+}
+
+function resetForm(heading) {
+  document.getElementById("build-form").reset();
+  document.getElementById("build-heading").textContent = heading;
+  document.getElementById("build-add-suggestions").hidden = true;
+  resetDiscard();
+}
+
+/**
+ * A ready import's Draft (GET /api/imports/<id>/draft), to check and save.
+ * Cancel keeps the import ready; Save or Discard removes it.
+ */
+export function openImportedDraft(fromServer) {
+  const { importId, fields, categoryIds, picks } = importedDraft(fromServer);
+  draft = { picks, importId };
+  resetForm("Imported recipe 📋");
+  document.getElementById("build-name").value = fields.name;
+  document.getElementById("build-url").value = fields.url;
+  document.getElementById("build-notes").value = fields.notes;
+  renderChips("build-categories", categoryChipOptions(), categoryIds);
+  document.getElementById("build-discard").hidden = false;
+  openBuildDialog();
 }
 
 /**
@@ -98,23 +123,21 @@ function pickFromDialog() {
 
 async function saveBuilt(event) {
   event.preventDefault();
-  const body = {
+  const fields = {
     name: document.getElementById("build-name").value,
     url: document.getElementById("build-url").value,
     notes: document.getElementById("build-notes").value,
     category_ids: checkedChipIds("build-categories"),
-    // A new ingredient goes by its name; the server adds it to the catalog.
-    components: [...draft.picks.values()].map(({ type, id, name, quantity, unit }) =>
-      id == null ? { type, name, quantity, unit } : { type, id, quantity, unit },
-    ),
   };
   const save = document.getElementById("build-save");
   save.disabled = true;
   try {
-    const recipe = await catalog.createRecipe(body);
+    const { importId } = draft;
+    const recipe = await catalog.createRecipe(recipeBody(fields, draft.picks, importId));
     document.getElementById("build-dialog").close();
     draft = null;
     showToast(`“${recipe.name}” saved! ${recipeEmoji(recipe)}`);
+    if (importId != null) imports.reload(); // the server removed it
   } catch (err) {
     showDialogError(err.message, "build-error");
   } finally {
@@ -122,11 +145,41 @@ async function saveBuilt(event) {
   }
 }
 
+/** Discard (an imported Draft only): first tap arms it, second forgets the import. */
+async function discardImport() {
+  const discard = document.getElementById("build-discard");
+  if (!discard.dataset.armed) {
+    discard.dataset.armed = "1";
+    discard.textContent = "Really discard?";
+    const warning = document.getElementById("build-discard-warning");
+    warning.textContent = "The pasted page and this Draft will be gone.";
+    warning.hidden = false;
+    return;
+  }
+  try {
+    await imports.remove(draft.importId);
+    document.getElementById("build-dialog").close();
+    draft = null;
+  } catch (err) {
+    resetDiscard();
+    showDialogError(err.message, "build-error");
+  }
+}
+
+function resetDiscard() {
+  const discard = document.getElementById("build-discard");
+  delete discard.dataset.armed;
+  discard.textContent = "Discard";
+  discard.hidden = true;
+  document.getElementById("build-discard-warning").hidden = true;
+}
+
 export function initNewRecipe() {
   document.getElementById("new-recipe-btn").addEventListener("click", () => pickNewRecipe());
   document.getElementById("new-recipe-link-btn").addEventListener("click", openNewRecipe);
   document.getElementById("build-form").addEventListener("submit", saveBuilt);
   document.getElementById("build-pick").addEventListener("click", pickFromDialog);
+  document.getElementById("build-discard").addEventListener("click", discardImport);
   initItemSearch(
     "build-add-input",
     "build-add-suggestions",

@@ -1341,6 +1341,141 @@ body.selecting .ingredient-row.unpickable::after {
     text-decoration: underline;
 }
 
+/* ---- Imports ----------------------------------------------------------- */
+/* The ready count, on the Recipes tab (and, on phones, the menu button). */
+.nav-badge {
+    display: inline-block;
+    min-width: 20px;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    vertical-align: 1px;
+}
+
+.menu-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    margin: 0;
+}
+
+/* The strip above the recipes: one row per import. */
+.imports {
+    margin-bottom: 16px;
+}
+
+.imports-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.import-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 14px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    border-left: 4px solid var(--border);
+    box-shadow: var(--shadow);
+}
+
+.import-row.ready {
+    border-left-color: var(--accent);
+}
+
+.import-row.failed {
+    border-left-color: #dc2626;
+}
+
+.import-text {
+    flex: 1 1 200px;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+}
+
+.import-head {
+    display: flex;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.import-row.ready .import-status {
+    color: var(--accent-ink);
+}
+
+.import-row.reading .import-status {
+    animation: import-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes import-pulse {
+    50% { opacity: 0.45; }
+}
+
+.import-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.import-error {
+    color: #b91c1c;
+    font-size: 0.85rem;
+}
+
+.import-actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.import-actions button {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+}
+
+/* The paste dialog: wide, the textarea taking most of it, in the normal font. */
+.paste-dialog {
+    width: min(720px, calc(100vw - 32px));
+}
+
+.paste-field textarea {
+    display: block;
+    height: min(50vh, 420px);
+    min-height: 160px;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.paste-count {
+    display: block;
+    margin-top: 4px;
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.paste-count.over {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
 /* ---- Recipe categories dialog ----------------------------------------- */
 .dialog-hint {
     margin: -8px 0 12px;
@@ -1792,6 +1927,10 @@ summary.chip-group-title {
         opacity: 0;
         pointer-events: none;
         transition: opacity 0.25s ease;
+    }
+
+    .paste-field textarea {
+        height: 45dvh;
     }
 
     body.menu-open .menu-backdrop {

@@ -5,6 +5,7 @@ import { initBackupButton } from "./backup.js";
 import { initCategoriesDialog } from "./categories-dialog.js";
 import { catalog } from "./catalog.js";
 import { initEmojiPicker } from "./emoji-picker.js";
+import { initImports } from "./imports-view.js";
 import { initIngredientDialog } from "./ingredient-dialog.js";
 import { initNewRecipe } from "./new-recipe.js";
 import { pickSession } from "./pick-session.js";
@@ -21,6 +22,7 @@ function init() {
   pickSession.init();
   initNewRecipe();
   initRecipes();
+  initImports();
   initRecipeDialog();
   initCategoriesDialog();
   initStationDialog();
