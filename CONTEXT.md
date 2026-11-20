@@ -74,6 +74,10 @@ _Avoid_: builder, selection mode, building mode
 A new recipe that is being written in the New recipe dialog and has not been saved yet.
 _Avoid_: new recipe form, build
 
+**Import**:
+A recipe page's text, pasted by one of us, that the AI is reading or has read into a Draft. It waits, is read in the background, then is ready (opened as a Draft) or failed (retried or deleted). Imports are shared: both see all of them, each marked 💜/💚 by who started it. Saving its Draft, discarding it or deleting it removes the import; cancelling the Draft keeps it. Only pasted text is read, never a link.
+_Avoid_: job, scrape, AI recipe
+
 **Quantity**:
 How much of one item goes into one recipe: an amount (a number, 0 until filled in) and a unit (g, kg, ml, l, tsp, tbsp, cup, pcs, pinch). Every item in every recipe has one, whether or not it is shown. Changing the recipe's categories never clears it.
 _Avoid_: amount (on its own), measure
