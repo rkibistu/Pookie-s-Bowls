@@ -1,15 +1,19 @@
 """Pookie's Bowls — Flask app entry point."""
 
 import os
+import threading
+import time
 from datetime import date
 
 from flask import Flask, Response, jsonify, render_template, request
 
 import db
+import ai_service
 import errors
 import favorites
 import ingredients
 import recipe_categories
+import recipe_import
 import recipes
 import stations
 
@@ -18,6 +22,12 @@ app.teardown_appcontext(db.close_db)
 
 # Bring the database up to date (or refuse to start) before serving any request.
 db.init_db()
+
+# Imports a restart cut off mid-read wait again. Once, before gunicorn forks
+# its workers (--preload), so it never resets one another worker is reading.
+_startup = db.get_connection()
+recipe_import.recover(_startup)
+_startup.close()
 
 # The rules live in ingredients.py, recipes.py, recipe_categories.py and
 # stations.py; these routes only speak HTTP.
@@ -223,7 +233,16 @@ def get_recipe(recipe_id):
 
 @app.post("/api/recipes")
 def create_recipe():
-    return jsonify(recipes.create(db.get_db(), request.get_json(silent=True))), 201
+    """A new recipe; with import_id (the Draft of an import), that import is done."""
+    fields = request.get_json(silent=True)
+    recipe = recipes.create(db.get_db(), fields)
+    import_id = fields.get("import_id")
+    if isinstance(import_id, int):
+        try:
+            recipe_import.delete(db.get_db(), import_id)
+        except errors.RuleError:
+            pass  # deleted meanwhile: the recipe is saved all the same
+    return jsonify(recipe), 201
 
 
 @app.patch("/api/recipes/<int:recipe_id>")
@@ -238,6 +257,56 @@ def delete_recipe(recipe_id):
     return "", 204
 
 
+# ---- Imports (ADR 0004) --------------------------------------------------
+
+
+def start_reading():
+    """Read the waiting imports in a background thread; it stops when none is left."""
+
+    def read():
+        conn = db.get_connection()
+        try:
+            recipe_import.run_waiting(conn, ai_service.from_env(), time.sleep)
+        finally:
+            conn.close()
+
+    threading.Thread(target=read, name="imports", daemon=True).start()
+
+
+@app.get("/api/imports")
+def list_imports():
+    return jsonify(imports=recipe_import.list_all(db.get_db()))
+
+
+@app.post("/api/imports")
+def create_import():
+    """The person is the Access email's, else the browser's me/her switch (ADR 0003)."""
+    fields = request.get_json(silent=True)
+    person = current_person() or (fields.get("person") if isinstance(fields, dict) else None)
+    created = recipe_import.create(db.get_db(), fields, person)
+    start_reading()
+    return jsonify(created), 201
+
+
+@app.post("/api/imports/<int:import_id>/retry")
+def retry_import(import_id):
+    retried = recipe_import.retry(db.get_db(), import_id)
+    start_reading()
+    return jsonify(retried)
+
+
+@app.get("/api/imports/<int:import_id>/draft")
+def import_draft(import_id):
+    return jsonify(recipe_import.draft(db.get_db(), import_id))
+
+
+@app.delete("/api/imports/<int:import_id>")
+def delete_import(import_id):
+    recipe_import.delete(db.get_db(), import_id)
+    return "", 204
+
+
 if __name__ == "__main__":
     debug = os.environ.get("FLASK_DEBUG") == "1"
+    start_reading()  # imports a restart left waiting (gunicorn: gunicorn.conf.py)
     app.run(host="0.0.0.0", port=5000, debug=debug)

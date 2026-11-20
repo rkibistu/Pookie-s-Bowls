@@ -1,6 +1,6 @@
 # Imports on the server: table, AI service call, background thread
 
-Status: ready-for-agent
+Status: done
 
 See `../spec.md`, ADR 0004, and **Import** in `CONTEXT.md`. Before writing the call, read the AI service's contract: `~/Personal/ai-processing-service/docs/contract.md` (its "If you are an agent integrating a Client" section first), `docs/openapi.json` there for the exact field names, and `GLOSSARY.md` there. That repo is read-only.
 
@@ -65,3 +65,14 @@ All tests use the fake; none call the real service.
 - The Draft matches *ceapa* to *Ceapă* and a listed sauce by name. An unknown name becomes a new ingredient, an unknown category is ignored, and no category means the first one.
 - Saving with `import_id` removes the import. Deleting a `reading` import drops its result.
 - The migration runs on a `0001` database filled with ingredients, recipes, stations and favorites, and leaves every existing row unchanged. Prod holds real data. `0002` only adds the `imports` table and never changes or rebuilds an existing one.
+
+## Comments
+
+Built test-first (2026-11-20). Where the build differs from the ticket:
+
+- **Columns:** the table has no `attempts` or `error_retry_after` columns. The retry count only matters inside one thread, so nothing needed them.
+- **One Run at a time:** no import is claimed while another is `reading`, in any process. The thread already reading takes the next one when it's done. That's what keeps gunicorn's two processes from running two Runs at once.
+- **Startup:** `recover` runs once in `app.py`, before gunicorn forks, so it never resets an import another worker is reading. Each worker then starts its reader in `post_fork` (`gunicorn.conf.py`). In dev, `app.py`'s `__main__` starts it.
+- **Bugs:** a bug while reading (not an `AIError`) fails that import as "Something broke in the AI service." and the next one is still read. Only the exception type is logged, never content.
+- **Dev fake:** with `AI_FAKE=1`, a paste starting with `fail:<category>` fails that way, to try the UI. `fail:transient` really waits out the 30 s / 2 min / 10 min retries.
+- **Saving:** `POST /api/recipes` with `import_id` deletes the import after the recipe is saved. If the import was deleted meanwhile, the recipe is still saved.

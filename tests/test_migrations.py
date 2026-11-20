@@ -51,6 +51,20 @@ def test_a_database_at_each_version_takes_the_typical_rows(database_at, version)
     assert row_counts(conn)["favorites"] == 3
 
 
+def test_0002_adds_an_empty_imports_table_and_keeps_every_row(database_at):
+    conn = database_at(1)
+    before = row_counts(conn)
+    rows_before = {t: conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall() for t in before}
+
+    db.migrate(conn, upto=2)
+
+    after = row_counts(conn)
+    assert after.pop("imports") == 0
+    assert after == before
+    for table, rows in rows_before.items():
+        assert [tuple(r) for r in conn.execute(f'SELECT * FROM "{table}" ORDER BY rowid')] == [tuple(r) for r in rows]
+
+
 # ---- The runner ---------------------------------------------------------------
 
 

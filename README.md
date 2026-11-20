@@ -45,6 +45,10 @@ docker compose -f docker-compose.prod.yml up -d --force-recreate
 
 Opened through Cloudflare, the app then knows who you are and shows no Me/Her switch. Opened without an email (dev, or `http://<address>:5000` on the home network), the switch is there as before. The email header is only trustworthy through the tunnel; binding the port to `127.0.0.1:5000:5000` would make the tunnel the only way in.
 
+### Importing recipes with AI
+
+Imports call the AI service, a separate project on the same laptop, reached only on its Docker network `ai-service` (ADR 0004). Deploy the service first: until its network exists, `docker compose -f docker-compose.prod.yml up` fails with "network not found". Then fill `AI_SERVICE_URL`, `AI_SERVICE_KEY` (from the service's owner) and `CLAUDE_TOKEN` (`claude setup-token`) in `.env`, and recreate the app as above. Dev never calls it: `AI_FAKE=1` makes up a recipe after a few seconds, and a paste starting with `fail:transient` (or another category) fails that way.
+
 ### Deploy
 
 ```

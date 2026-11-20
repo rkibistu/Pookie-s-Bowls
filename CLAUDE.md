@@ -1,3 +1,5 @@
+- Calls to the AI service (`AI_SERVICE_URL`, `AI_SERVICE_KEY`) follow its contract, `docs/contract.md` in the ai-processing-service repo; read it before changing any call, and branch on `error.category`, never on `message`.
+
 ## Agent skills
 
 ### Issue tracker

@@ -8,6 +8,7 @@ services:
     build: .
     # --preload imports the app once, in gunicorn's main process, so the
     # migrations run once before the workers start (not once per worker).
+    # gunicorn.conf.py (read by default) starts each worker's import reader.
     command: gunicorn --preload --workers 2 --bind 0.0.0.0:5000 app:app
     ports:
       - "5000:5000"
@@ -16,10 +17,19 @@ services:
       - ./data:/data
     environment:
       - DB_PATH=/data/pookie.db
-    # ME_EMAIL / HER_EMAIL: whose Cloudflare Access email is whose. Lives only
-    # on the server, never committed (the repo is public). Optional.
+    # ME_EMAIL / HER_EMAIL: whose Cloudflare Access email is whose, and
+    # AI_SERVICE_URL / AI_SERVICE_KEY / CLAUDE_TOKEN for imports. Lives only
+    # on the server, never committed (the repo is public).
     env_file:
       - path: .env
         required: false
+    # The AI service (its own project) is reached only on this network, as
+    # http://ai:8100. Deploy the service first, or `up` fails with
+    # "network not found".
+    networks: [default, ai-service]
     # Comes back after a crash, `docker restart` or a reboot.
     restart: unless-stopped
+
+networks:
+  ai-service:
+    external: true

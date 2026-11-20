@@ -13,4 +13,6 @@ services:
       - FLASK_DEBUG=1
       # Fill a brand-new dev database with the Poke station (never in prod).
       - SEED=1
+      # Imports use a fake AI in dev: no AI service, no Claude token.
+      - AI_FAKE=1
     restart: unless-stopped

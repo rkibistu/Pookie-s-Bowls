@@ -216,3 +216,58 @@ def test_an_unknown_email_falls_back_to_the_switch(client, our_emails):
     page = client.get("/", headers={"Cf-Access-Authenticated-User-Email": "someone@else.com"}).text
     assert "data-identity-fixed" not in page
     assert "identity-btn" in page
+
+
+# ---- Imports ----------------------------------------------------------------
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """Records each time the background reader is started, instead of starting it."""
+    calls = []
+    monkeypatch.setattr(app_module, "start_reading", lambda: calls.append(True))
+    return calls
+
+
+def test_an_import_is_created_with_the_access_person_and_starts_the_reader(client, our_emails, started):
+    created = client.post(
+        "/api/imports",
+        json={"text": " Bowl\n\n- rice ", "link": "", "person": "me"},
+        headers={"Cf-Access-Authenticated-User-Email": "her@example.com"},
+    )
+
+    assert created.status_code == 201
+    assert (created.json["person"], created.json["status"]) == ("her", "waiting")
+    assert started == [True]
+    assert client.get("/api/imports").json["imports"] == [created.json]
+
+
+def test_without_an_access_email_the_switch_says_who_imports(client, started):
+    created = client.post("/api/imports", json={"text": "Bowl", "person": "her"})
+    assert created.json["person"] == "her"
+
+    blank = client.post("/api/imports", json={"text": "  ", "person": "her"})
+    assert (blank.status_code, blank.json) == (400, {"error": "Please paste the recipe's page."})
+
+
+def test_a_failed_import_is_retried_and_an_import_deleted_over_http(client, started):
+    import_id = client.post("/api/imports", json={"text": "Bowl", "person": "me"}).json["id"]
+
+    not_failed = client.post(f"/api/imports/{import_id}/retry")
+    assert not_failed.status_code == 400
+    assert client.get(f"/api/imports/{import_id}/draft").status_code == 400
+
+    assert client.delete(f"/api/imports/{import_id}").status_code == 204
+    assert client.delete(f"/api/imports/{import_id}").status_code == 404
+    assert client.get("/api/imports").json["imports"] == []
+
+
+def test_saving_the_draft_of_an_import_removes_the_import(client, bowl_category, started):
+    import_id = client.post("/api/imports", json={"text": "Bowl", "person": "me"}).json["id"]
+
+    saved = client.post(
+        "/api/recipes", json={"name": "Bowl", "category_ids": [bowl_category], "import_id": import_id}
+    )
+
+    assert saved.status_code == 201
+    assert client.get("/api/imports").json["imports"] == []
